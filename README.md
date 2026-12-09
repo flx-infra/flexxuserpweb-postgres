@@ -55,7 +55,10 @@ definir; definida vacía (por ejemplo un puerto) rompe el deploy.
    separarlos, crear los cinco secrets con un prefijo (`celda02_pg_superuser_password`, ...) y poner `SECRET_PREFIX=celda02_`.
 4. Los configs `celda01_*` sirven para todas las celdas: sólo nombran hosts del propio stack (`haproxy`,
    `postgres-worker2`, `postgres-worker3`).
-5. Seguir los pasos 6 y 7 de arriba en la celda nueva. El alta en la base de control y en la API está en la guía de
+5. Si la celda ya existía sin puertos publicados y se le agregan, las tareas de `haproxy` y `pgbouncer` siguen sin la
+   red `ingress` hasta que se recrean: forzar su actualización (Portainer > servicio > *Update* con *Force update*, o
+   `docker service update --force`). Una celda nueva no lo necesita.
+6. Seguir los pasos 6 y 7 de arriba en la celda nueva. El alta en la base de control y en la API está en la guía de
    flexxus-order (`ai-specs/specs/development_guide.md` §8.bis).
 
 ## Notas
