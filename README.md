@@ -21,14 +21,42 @@ La API de Order se conecta a `pgbouncer:6432` por la red `celda-01-app`.
 
 ## Pasos
 
-1. Revisar los nodos: PostgreSQL va fijado por nombre a `PG_NODE_1` y `PG_NODE_2` (worker2 y worker3), etcd a `ETCD_NODE_1..3` (manager01, worker1, worker3). HAProxy y PgBouncer van a cualquier worker, uno por nodo.
+1. Revisar los nodos: PostgreSQL va fijado por nombre a `PG_NODE_1` y `PG_NODE_2` (worker2 y worker3). etcd vive en su propio stack (`etcd-flexxus`). HAProxy y PgBouncer van a cualquier worker, uno por nodo.
 2. Construir y subir la imagen: `docker build -t <registro>/patroni-pg18:1 patroni/` y `docker push`.
 3. Crear los secrets con las contraseñas (Portainer > Secrets, o `docker secret create`): `pg_superuser_password`, `pg_replication_password`, `patroni_api_password`, `pgbouncer_auth_password` y `flexxuserp_api_password`. No se guardan en el repo.
 4. Crear los configs: `./crear-configs.sh` en un manager (o en Portainer > Configs con los mismos nombres).
-5. Desplegar: `docker stack deploy -c docker-compose.yml celda01`. Variables opcionales: `REGISTRO`, `PATRONI_TAG`, `PG_NODE_1`, `PG_NODE_2`, `ETCD_NODE_1..3`.
+5. Desplegar: `docker stack deploy -c docker-compose.yml celda01`. Variables opcionales: las de la tabla de abajo.
 6. Ver el estado: `docker exec -it <contenedor pg> patronictl -c /etc/patroni.yml list` debe mostrar un `Leader` y un `Sync Standby`.
 7. Crear los secrets `pgbouncer_auth_password` y `flexxuserp_api_password` y correr `init.sql` en el primario como indica su encabezado (toma las contraseñas de los secrets). PgBouncer arma su `userlist.txt` solo, desde `pgbouncer_auth_password`.
 8. Probar la caída: detener `postgres-worker2` (o el que sea primario) y confirmar con `patronictl list` que el otro pasa a `Leader` en unos 30 segundos y que PgBouncer sigue respondiendo.
+
+## Variables
+
+Todas tienen valor por defecto: sin definir ninguna se despliega la celda 1. Una variable que no se usa se deja sin
+definir; definida vacía (por ejemplo un puerto) rompe el deploy.
+
+| Variable | Por defecto | Qué cambia |
+|---|---|---|
+| `CELDA` | `celda-01` | scope de Patroni en etcd y nombre de la red de la API (`<CELDA>-app`). Nuevo en cada celda |
+| `PG_NODE_1`, `PG_NODE_2` | `worker2`, `worker3` | los dos workers donde corre PostgreSQL |
+| `PG_PRIMARY_PORT` | `15432` | puerto publicado de HAProxy al primario |
+| `PG_REPLICA_PORT` | `15433` | puerto publicado de HAProxy a las réplicas |
+| `PGBOUNCER_PORT` | `16432` | puerto publicado de PgBouncer |
+| `SECRET_PREFIX` | vacío | prefijo de los secrets: con `celda02_` usa `celda02_pg_superuser_password`, etc. Vacío comparte los de la celda 1 |
+| `REGISTRO`, `PATRONI_TAG`, `PGBOUNCER_TAG` | `fabreguesm`, `2`, `v1.26.1-p0` | imágenes |
+
+## Otra celda desde el mismo repo
+
+1. En Portainer, stack nuevo desde este repo (rama `main`, archivo `docker-compose.yml`), con nombre propio (`celda-02`).
+2. Variables del stack: `CELDA=celda-02`, `PG_NODE_1` y `PG_NODE_2` con sus dos workers, y tres puertos libres en
+   `PG_PRIMARY_PORT`, `PG_REPLICA_PORT` y `PGBOUNCER_PORT` (los del ingress son de todo el Swarm: no pueden repetirse
+   entre celdas).
+3. Secrets: sin `SECRET_PREFIX` usa los mismos de la celda 1 (misma contraseña de postgres y de replicación). Para
+   separarlos, crear los cinco secrets con un prefijo (`celda02_pg_superuser_password`, ...) y poner `SECRET_PREFIX=celda02_`.
+4. Los configs `celda01_*` sirven para todas las celdas: sólo nombran hosts del propio stack (`haproxy`,
+   `postgres-worker2`, `postgres-worker3`).
+5. Seguir los pasos 6 y 7 de arriba en la celda nueva. El alta en la base de control y en la API está en la guía de
+   flexxus-order (`ai-specs/specs/development_guide.md` §8.bis).
 
 ## Notas
 

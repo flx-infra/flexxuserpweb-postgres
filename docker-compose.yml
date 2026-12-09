@@ -2,6 +2,10 @@
 # etcd es compartido entre celdas y vive en su propio stack (flx-infra/etcd-flexxus), en la red externa etcd-net.
 # Antes del deploy: stack etcd-flexxus arriba, imagen de Patroni subida, configs creados (crear-configs.sh)
 # y secrets de Docker con las contraseñas (ver README.md). Este archivo no tiene contraseñas.
+#
+# Todas las celdas se despliegan desde este mismo archivo; cambian sólo las variables del stack (ver README.md):
+# CELDA, PG_NODE_1, PG_NODE_2, PG_PRIMARY_PORT, PG_REPLICA_PORT, PGBOUNCER_PORT y, si la celda tiene secrets propios,
+# SECRET_PREFIX. Sin variables queda la celda 1 tal cual. Una variable que no se usa se deja sin definir, no vacía.
 
 x-patroni-env: &patroni-env
   PATRONI_SCOPE: ${CELDA:-celda-01}
@@ -60,8 +64,8 @@ services:
     image: haproxy:3.0
     configs: [{ source: haproxy_cfg, target: /usr/local/etc/haproxy/haproxy.cfg }]
     ports:
-      - { target: 5000, published: 15432, protocol: tcp, mode: ingress }   # primario (lectura y escritura)
-      - { target: 5001, published: 15433, protocol: tcp, mode: ingress }   # réplicas (solo lectura)
+      - { target: 5000, published: "${PG_PRIMARY_PORT:-15432}", protocol: tcp, mode: ingress }   # primario (lectura y escritura)
+      - { target: 5001, published: "${PG_REPLICA_PORT:-15433}", protocol: tcp, mode: ingress }   # réplicas (solo lectura)
     networks: [db-net]
     deploy:
       replicas: 2
@@ -85,7 +89,7 @@ services:
         printf '"pgbouncer_auth" "%s"\n' "$$(cat /run/secrets/pgbouncer_auth_password)" > /etc/pgbouncer/userlist.txt
         && exec /entrypoint.sh /usr/bin/pgbouncer /etc/pgbouncer/pgbouncer.ini
     ports:
-      - { target: 6432, published: 16432, protocol: tcp, mode: ingress }   # PgBouncer desde fuera del Swarm
+      - { target: 6432, published: "${PGBOUNCER_PORT:-16432}", protocol: tcp, mode: ingress }   # PgBouncer desde fuera del Swarm
     networks: [db-net, app-net]
     deploy:
       replicas: 2
@@ -103,12 +107,14 @@ configs:
   pgbouncer_ini: { external: true, name: celda01_pgbouncer_ini_v2 }   # v2: pool 10 por base, server_login_retry 2
 
 # Secrets con las contraseñas: los crea una persona en Portainer > Secrets.
+# SECRET_PREFIX (vacío por defecto) elige otros secrets para una celda: con SECRET_PREFIX=celda02_ se usan
+# celda02_pg_superuser_password, etc. Dentro del contenedor el archivo sigue siendo /run/secrets/<nombre sin prefijo>.
 secrets:
-  pg_superuser_password: { external: true }
-  pg_replication_password: { external: true }
-  patroni_api_password: { external: true }
-  pgbouncer_auth_password: { external: true }   # usuario técnico de PgBouncer (auth_query)
-  flexxuserp_api_password: { external: true }   # usuario flexxuserp_api, el de la API
+  pg_superuser_password: { external: true, name: "${SECRET_PREFIX:-}pg_superuser_password" }
+  pg_replication_password: { external: true, name: "${SECRET_PREFIX:-}pg_replication_password" }
+  patroni_api_password: { external: true, name: "${SECRET_PREFIX:-}patroni_api_password" }
+  pgbouncer_auth_password: { external: true, name: "${SECRET_PREFIX:-}pgbouncer_auth_password" }   # usuario técnico de PgBouncer (auth_query)
+  flexxuserp_api_password: { external: true, name: "${SECRET_PREFIX:-}flexxuserp_api_password" }   # usuario flexxuserp_api, el de la API
 
 networks:
   db-net:            # interna de la celda: Patroni, HAProxy, PgBouncer
