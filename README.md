@@ -43,7 +43,7 @@ definir; definida vacía (por ejemplo un puerto) rompe el deploy.
 | `PG_REPLICA_PORT` | `15433` | puerto publicado de HAProxy a las réplicas |
 | `PGBOUNCER_PORT` | `16432` | puerto publicado de PgBouncer |
 | `SECRET_PREFIX` | vacío | prefijo de los secrets: con `celda02_` usa `celda02_pg_superuser_password`, etc. Vacío comparte los de la celda 1 |
-| `REGISTRO`, `PATRONI_TAG`, `PGBOUNCER_TAG` | `fabreguesm`, `2`, `v1.26.1-p0` | imágenes |
+| `REGISTRO`, `PATRONI_TAG`, `PGBOUNCER_TAG`, `HAPROXY_TAG` | `fabreguesm`, `2`, `v1.26.1-p0`, `3.0.32` | imágenes |
 
 ## Otra celda desde el mismo repo
 
@@ -66,6 +66,6 @@ definir; definida vacía (por ejemplo un puerto) rompe el deploy.
 - La replicación síncrona es de toda la instancia, no de cada base. Por base se ajusta con `synchronous_commit` (ver `init.sql`).
 - `synchronous_mode_strict: false`: si cae la réplica, el primario sigue escribiendo sin esperarla. Con `true` las ventas se frenan hasta que vuelva.
 - Con dos nodos de base no hay segunda réplica para la próxima caída: la réplica asíncrona del segundo sitio se suma después.
-- PgBouncer fijado en v1.26.1-p0. Falta fijar haproxy (hoy `3.0`).
+- PgBouncer fijado en v1.26.1-p0 y HAProxy en 3.0.32 (la imagen que corría con el tag `3.0`, mismo digest). Con un tag flotante cada redeploy podía traer otra imagen y reiniciar haproxy aunque el compose no cambiara. Para actualizar, cambiar el valor por defecto o `HAPROXY_TAG`.
 - `default_pool_size = 10` y `server_login_retry = 2` (config `celda01_pgbouncer_ini_v2`): conexiones al servidor por base y por instancia de PgBouncer; con 3 APIs y 2 PgBouncer, cada cliente usa hasta 20 conexiones al primario. `server_login_retry` baja de ~15 s a ~2 s los errores después de un failover.
 - worker2 hoy corre unos 200 stacks fijados a él. Para reservarlo a bases hay que moverlos antes, o usar otro worker.

@@ -61,7 +61,7 @@ services:
 
   # ---------- HAProxy: manda al primario que indica Patroni ----------
   haproxy:
-    image: haproxy:3.0
+    image: haproxy:${HAPROXY_TAG:-3.0.32}   # versión exacta: un tag flotante (3.0) cambia de imagen y reinicia las tareas en cada redeploy
     configs: [{ source: haproxy_cfg, target: /usr/local/etc/haproxy/haproxy.cfg }]
     ports:
       - { target: 5000, published: "${PG_PRIMARY_PORT:-15432}", protocol: tcp, mode: ingress }   # primario (lectura y escritura)
